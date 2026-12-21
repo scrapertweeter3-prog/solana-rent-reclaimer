@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultline Reclaim: get the SOL back from your empty token accounts</title>
+<meta name="description" content="Every empty SPL token account in your Solana wallet holds 0.00203928 SOL of rent. This tool scans your wallet, closes the empty accounts in one transaction, and takes a 20% success fee only when the SOL lands back in your wallet.">
+<style>
+  :root { --bg:#0b1220; --panel:#111c2e; --line:#1e2f49; --fg:#e8eefb; --mut:#8ea3c4; --acc:#37d67a; --warn:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:44px 20px 26px; max-width:880px; margin:0 auto; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 10px; letter-spacing:-.02em; }
+  h1 span { color:var(--acc); }
+  .sub { color:var(--mut); font-size:17px; margin:0; }
+  main { max-width:880px; margin:0 auto; padding:0 20px 60px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; margin:18px 0; }
+  label { display:block; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin-bottom:8px; }
+  input[type=text], textarea { width:100%; background:#0a1524; border:1px solid var(--line); color:var(--fg); border-radius:10px; padding:12px 14px; font:15px/1.4 ui-monospace,Menlo,Consolas,monospace; }
+  textarea { height:96px; resize:vertical; word-break:break-all; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  button { background:var(--acc); color:#04120a; border:0; border-radius:10px; padding:12px 18px; font-size:15px; font-weight:650; cursor:pointer; }
+  button.ghost { background:#1a2a41; color:var(--fg); }
+  button[hidden] { display:none; }
+  .status { margin-top:14px; font-size:14px; min-height:20px; color:var(--mut); }
+  .status.ok { color:var(--acc); }
+  .status.warn { color:var(--warn); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:18px; }
+  .stat { background:#0d1727; border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .stat b { display:block; font-size:24px; color:#fff; }
+  .stat span { font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--mut); }
+  ul#list { list-style:none; padding:0; margin:16px 0 0; font:14px/1.7 ui-monospace,monospace; color:var(--mut); }
+  ul#list li { border-bottom:1px dashed #16243a; padding:4px 0; }
+  ul#list li span { color:#fff; }
+  ul#list em { color:#5f7cae; font-style:normal; }
+  .fine { color:#6f86a8; font-size:13px; }
+  a { color:var(--acc); }
+  #manual[hidden] { display:none; }
+  footer { max-width:880px; margin:0 auto; padding:0 20px 60px; color:#5f7cae; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Get the SOL back from your <span>empty token accounts</span></h1>
+  <p class="sub">Every empty SPL token account on Solana still holds about 0.00203928 SOL of rent. Close them in one transaction, keep the SOL. 20% success fee, taken inside the same transaction.</p>
+</header>
+<main>
+  <div class="card">
+    <label for="addr">Solana wallet address</label>
+    <input type="text" id="addr" placeholder="paste a wallet address" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button id="connectBtn">Connect wallet</button>
+      <button id="scanBtn" class="ghost">Scan for empty accounts</button>
+    </div>
+    <div id="manual" hidden>
+      <p class="fine" style="margin-top:14px">No browser wallet detected. Paste an address above and hit Scan to check what is recoverable; to send the closing transaction you need a wallet that can sign (Phantom, Solflare, Backpack, Glow).</p>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <div class="stats">
+      <div class="stat"><b id="tokenCount">0</b><span>token accounts</span></div>
+      <div class="stat"><b id="emptyCount">0</b><span>empty (closable)</span></div>
+      <div class="stat"><b id="recoverSol">0 SOL</b><span>rent recoverable</span></div>
+      <div class="stat"><b id="feeSol">0 SOL</b><span>20% success fee</span></div>
+      <div class="stat"><b id="netSol">0 SOL</b><span>back to you</span></div>
+    </div>
+    <ul id="list"></ul>
+    <div class="row">
+      <button id="buildBtn" hidden>Build closing transaction</button>
+      <button id="sendBtn" hidden class="ghost">Sign &amp; send in wallet</button>
+    </div>
+    <div id="txWrap" hidden style="margin-top:16px">
+      <label>Unsigned transaction (base58)</label>
+      <textarea id="txBox" readonly></textarea>
+      <div class="row"><button id="copyBtn" class="ghost">Copy</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>How it works</label>
+    <p class="fine">1. The scanner reads your SPL token accounts and lists the ones with a zero balance. Mint, NFT and non-zero accounts are left alone.<br>
+    2. One transaction closes every empty account, returning its rent-exempt deposit to your wallet.<br>
+    3. The same transaction sends 20% of the recovered SOL to the Vaultline fee wallet. If the close fails, the fee is not paid.<br>
+    4. Keys never leave your wallet. No custody, no seed phrase, no account.</p>
+  </div>
+</main>
+<footer>
+  Vaultline Reclaim is source-available at github.com/scrapertweeter3-prog/solana-rent-reclaimer. Not financial advice. This page reads the Solana blockchain through public keyless RPC endpoints and never stores your address.
+  <br><br>Official: <a href="https://github.com/scrapertweeter3-prog/solana-rent-reclaimer">source code</a>.
+</footer>
+<script src="bundle.js" defer></script>
+</body>
+</html>
