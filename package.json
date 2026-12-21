@@ -1,0 +1,1 @@
+{"name":"vaultline-reclaim","version":"0.1.0","type":"module","private":true,"dependencies":{"@solana/web3.js":"^1.98.0","@solana/spl-token":"^0.4.0"}}
