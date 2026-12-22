@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultline Dust: sell your Solana dust tokens for SOL in one click</title>
+<meta name="description" content="Most Solana wallets sit on dozens of tiny token balances worth cents each. Vaultline Dust scans the wallet, sells the dust to SOL through Jupiter, closes the emptied token accounts for the rent, and takes a 20% success fee inside the same transaction.">
+<style>
+  :root { --bg:#0b1220; --panel:#111c2e; --line:#1e2f49; --fg:#e8eefb; --mut:#8ea3c4; --acc:#37d67a; --warn:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:44px 20px 26px; max-width:920px; margin:0 auto; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 10px; letter-spacing:-.02em; }
+  h1 span { color:var(--acc); }
+  .sub { color:var(--mut); font-size:17px; margin:0; }
+  main { max-width:920px; margin:0 auto; padding:0 20px 60px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; margin:18px 0; }
+  label { display:block; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin-bottom:8px; }
+  input[type=text], textarea { width:100%; background:#0a1524; border:1px solid var(--line); color:var(--fg); border-radius:10px; padding:12px 14px; font:15px/1.4 ui-monospace,Menlo,Consolas,monospace; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  button { background:var(--acc); color:#04120a; border:0; border-radius:10px; padding:12px 18px; font-size:15px; font-weight:650; cursor:pointer; }
+  button.ghost { background:#1a2a41; color:var(--fg); }
+  button[hidden] { display:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .status { margin-top:14px; font-size:14px; min-height:20px; color:var(--mut); }
+  .status.ok { color:var(--acc); }
+  .status.warn { color:var(--warn); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:18px; }
+  .stat { background:#0d1727; border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .stat b { display:block; font-size:22px; color:#fff; }
+  .stat span { font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--mut); }
+  table { width:100%; border-collapse:collapse; margin-top:14px; font:13px/1.5 ui-monospace,monospace; color:var(--mut); }
+  th { text-align:left; font-weight:500; color:#5f7cae; border-bottom:1px solid var(--line); padding:6px 4px; }
+  td { border-bottom:1px dashed #16243a; padding:6px 4px; color:#cfe0ff; }
+  ul#txlog { list-style:none; padding:0; margin:14px 0 0; font:13px/1.9 ui-monospace,monospace; color:var(--mut); }
+  .ok { color:var(--acc); } .warn { color:var(--warn); }
+  .fine { color:#6f86a8; font-size:13px; }
+  a { color:var(--acc); }
+  footer { max-width:920px; margin:0 auto; padding:0 20px 60px; color:#5f7cae; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sell your <span>Solana dust</span> for SOL</h1>
+  <p class="sub">Most wallets carry dozens of tiny token balances nobody can cash out by hand. This page scans the wallet, prices every dust balance, sells the ones with a route to SOL through Jupiter, closes the emptied token accounts to get the rent back, and takes a 20% success fee inside the same transaction.</p>
+</header>
+<main>
+  <div class="card">
+    <label for="addr">Solana wallet address</label>
+    <input type="text" id="addr" placeholder="paste a wallet address" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button id="connectBtn">Connect wallet</button>
+      <button id="scanBtn" class="ghost">Scan for dust</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <div class="stats">
+      <div class="stat"><b id="tokenCount">0</b><span>token accounts</span></div>
+      <div class="stat"><b id="dustCount">0</b><span>dust balances</span></div>
+      <div class="stat"><b id="dustValue">$0</b><span>dust value</span></div>
+      <div class="stat"><b id="feeSol">0</b><span>20% success fee</span></div>
+      <div class="stat"><b id="netUsd">$0</b><span>back to you</span></div>
+    </div>
+    <div id="listWrap" hidden>
+      <div class="row"><button id="buildBtn">Quote dust to SOL</button><button id="sendBtn" hidden disabled class="ghost">Sign &amp; send in wallet</button></div>
+      <table>
+        <thead><tr><th>mint</th><th>balance</th><th>value</th><th>route</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="fine" id="unpriced"></p>
+      <ul id="txlog"></ul>
+      <p class="fine">Each leg is one signed transaction: swap dust to SOL, close the empty token account so its rent returns to you, then send 20% of the SOL proceeds to the Vaultline fee wallet. If a leg has no route it is skipped and your tokens stay put. Never custody: your keys never leave your wallet.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>How it works</label>
+    <p class="fine">1. The scan reads every SPL and Token-2022 account your wallet holds and prices each non-zero balance through Jupiter.<br>
+    2. Dust balances (under $1) with a live route are quoted dust to SOL. Up to 12 legs are processed per run; big bags are left alone.<br>
+    3. One transaction per leg: Jupiter swap, close the emptied token account (rent back to you), and a 20% fee transfer to the Vaultline fee wallet. If the swap fails the fee is never paid.<br>
+    4. No account, no seed phrase, no custody. Everything is read through public keyless RPCs and Jupiter's public API.</p>
+  </div>
+</main>
+<footer>
+  Vaultline Dust is source-available at github.com/scrapertweeter3-prog/solana-rent-reclaimer (docs/dust.js). Not financial advice. Slippage is 2% per leg and can vary with liquidity.
+  <br><br>Official: <a href="https://github.com/scrapertweeter3-prog/solana-rent-reclaimer">source code</a>.
+</footer>
+<script src="../dust_bundle.js" defer></script>
+</body>
+</html>

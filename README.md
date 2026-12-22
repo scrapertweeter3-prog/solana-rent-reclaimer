@@ -12,6 +12,24 @@ transaction. Fee is only paid if the closes succeed, inside the same atomic tx.
 
 `tefXZ373CaTtBRvmJhErwkbkteyzcwS16char99d1yE` (20% of recovered rent, 2000 bps)
 
+## Vaultline Dust (r115, new): sell dust tokens for SOL
+
+URL: https://scrapertweeter3-prog.github.io/solana-rent-reclaimer/dust/
+
+Scans both SPL Token and Token-2022 accounts, prices every non-zero balance through
+Jupiter price v3, keeps the dust balances ($1 and under) that have a live route to
+SOL, and builds ONE versioned transaction per leg: Jupiter swap dust -> SOL, close
+the emptied token account (rent back to owner), transfer 20% of the SOL proceeds to
+the fee wallet. Up to 12 legs per run. Verified on mainnet 12/21/26 against wallet
+H8sMJSCQxfKiFTCfDR3DUMLPwcRbM61LGFJ8N4dK3WjS: 1080 token accounts, 1070 non-zero
+balances, 128 dust balances worth about $11.80, 8 legs quoted, 3 of 3 simulated
+transactions returned err null (64k / 89k / 60k CU), fee 0.001-0.0017 SOL per leg.
+
+Juice: Jupiter's keyless lite-api `/swap/v1/swap` endpoint rejects a
+`platformFeeBps` quote with feeAccount ("number too large to fit in target type"),
+so the fee is a plain SystemProgram transfer appended after the swap in the same
+transaction. `/swap/v1/swap-instructions` builds the swap without that error.
+
 ## Status: LIVE
 
 - Web app (docs/): scans a pasted address OR a connected browser wallet (Phantom /
