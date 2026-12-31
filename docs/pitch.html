@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultline: Solana rent reclaimer and dust sweeper (pitch)</title>
+<meta name="description" content="Vaultline is a keyless Solana web app that closes empty SPL token accounts to return their rent to the owner, and sweeps dust token balances into SOL through Jupiter, for a 20 percent success fee taken inside the same transaction.">
+<style>
+  :root { --bg:#0b1220; --panel:#111c2e; --line:#1e2f49; --fg:#e8eefb; --mut:#8ea3c4; --acc:#37d67a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:40px 20px 60px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 8px; letter-spacing:-.02em; }
+  h1 span { color:var(--acc); }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--mut); margin:0 0 10px; font-weight:600; }
+  p { margin:0 0 10px; }
+  .sub { color:var(--mut); font-size:18px; margin:0 0 26px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; margin:0 0 16px; page-break-inside:avoid; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  td { padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td:first-child { color:var(--mut); width:46%; }
+  code, a { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; }
+  a { color:var(--acc); text-decoration:none; word-break:break-all; }
+  ul { margin:0; padding-left:18px; }
+  li { margin:0 0 6px; }
+  .k { color:var(--acc); font-weight:600; }
+  .foot { color:var(--mut); font-size:13px; margin-top:24px; }
+  @media print { body { background:#fff; color:#111; } .card { background:#fff; border-color:#ccc; } .sub, h2, td:first-child, .foot { color:#555; } a { color:#0a5; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultline <span>| Solana rent and dust</span></h1>
+  <p class="sub">Close the empty token accounts that hold your rent, and sweep the dust balances you will never spend. Keys stay in your wallet.</p>
+
+  <div class="card">
+    <h2>Problem</h2>
+    <ul>
+      <li>Every empty SPL token account holds 0.00203928 SOL of rent-exempt deposit. A wallet that has ever received an airdrop or held a dead position has them.</li>
+      <li>Most owners never recover that SOL: it means deriving the accounts, building closeAccount instructions and signing a transaction nobody explains.</li>
+      <li>The other pile is dust: dozens of balances worth cents each, below the point where a swap is worth doing by hand.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Solution</h2>
+    <div class="grid">
+      <div>
+        <p><span class="k">Vaultline Reclaim.</span> Scans a wallet with getTokenAccountsByOwner, filters the zero-balance accounts, and builds one transaction that closes them and sends the rent back to the owner.</p>
+      </div>
+      <div>
+        <p><span class="k">Vaultline Dust.</span> Prices every small balance, keeps only those with a live Jupiter route to SOL, swaps them, closes the emptied accounts, and pays the fee inside the same transaction.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Business model</h2>
+    <table>
+      <tr><td>Reclaim fee</td><td>20 percent of recovered lamports, transferred in the same transaction that closes the accounts. No fee when the transaction fails.</td></tr>
+      <tr><td>Dust fee</td><td>20 percent of the SOL proceeds, taken inside the swap transaction.</td></tr>
+      <tr><td>Cost to us</td><td>None per user. Public RPC and the Jupiter quote API do the work; there is no account, no server-side key and no custody.</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Evidence so far</h2>
+    <table>
+      <tr><td>Live apps</td><td><a href="https://scrapertweeter3-prog.github.io/solana-rent-reclaimer/">reclaim</a> and <a href="https://scrapertweeter3-prog.github.io/solana-rent-reclaimer/dust/">dust sweeper</a></td></tr>
+      <tr><td>Real wallet scan</td><td>990 token accounts, 8 empty, 0.014479 SOL recoverable</td></tr>
+      <tr><td>Transaction build</td><td>9 instructions, simulated on chain with error null at 1110 compute units</td></tr>
+      <tr><td>Measured limit</td><td>27 closeAccount instructions fill 1224 of the 1232 bytes a legacy transaction allows, so the sweeper runs legs of 27 and simulates each leg</td></tr>
+      <tr><td>RPC work</td><td>60+ keyless endpoints probed with the deployed origin; the mainnet-beta endpoint returns 403 for a GitHub Pages origin, solana.api.pocket.network answers full CORS and is primary</td></tr>
+      <tr><td>Code</td><td><a href="https://github.com/scrapertweeter3-prog/solana-rent-reclaimer">github.com/scrapertweeter3-prog/solana-rent-reclaimer</a></td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Market and distribution</h2>
+    <ul>
+      <li>Every active Solana wallet that ever received a token has rent locked in dead accounts; the behavior repeats with every airdrop season.</li>
+      <li>Distribution: wallet and portfolio tools that want a one click cleanup, Jupiter ecosystem listings, and a batch tier for traders and airdrop farmers who hold hundreds of empty accounts.</li>
+      <li>No inventory and no market risk: Jupiter quotes the route and the fee is a transfer in the same transaction.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Next</h2>
+    <ul>
+      <li>Versioned transactions with a lookup table, to close far more than 27 accounts per transaction.</li>
+      <li>A batch tier priced per wallet for traders with hundreds of dust accounts.</li>
+      <li>An on page recovered counter so each user sees and shares the SOL they got back.</li>
+    </ul>
+  </div>
+
+  <p class="foot">James Verlander, solo builder. Feedback: any Solana builder is welcome to try both tools and report a wallet where the estimate is wrong.</p>
+</div>
+</body>
+</html>
