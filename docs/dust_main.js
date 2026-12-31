@@ -153,3 +153,12 @@ $('connectBtn').addEventListener('click', connect);
 $('scanBtn').addEventListener('click', runScan);
 $('buildBtn').addEventListener('click', build);
 $('sendBtn').addEventListener('click', send);
+
+// Deep link: ?wallet=<address> prefills the field and scans.
+(function () {
+  try {
+    const p = new URLSearchParams(location.search);
+    const w = (p.get('wallet') || p.get('addr') || '').trim();
+    if (w) { const a = document.getElementById('addr'); if (a) a.value = w; if (typeof runScan === 'function') runScan(); }
+  } catch (e) {}
+})();

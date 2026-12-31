@@ -127,3 +127,12 @@ $('copyBtn').addEventListener('click', () => {
   navigator.clipboard && navigator.clipboard.writeText($('txBox').value);
   setStatus('Transaction message copied.', 'ok');
 });
+
+// Deep link: ?wallet=<address> prefills the field and scans.
+(function () {
+  try {
+    const p = new URLSearchParams(location.search);
+    const w = (p.get('wallet') || p.get('addr') || '').trim();
+    if (w) { const m = $('manual'); if (m) m.hidden = false; $('addr').value = w; runScan(); }
+  } catch (e) {}
+})();
